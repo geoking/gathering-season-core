@@ -27,8 +27,10 @@ failed Continue must preserve source files.
 
 ## Working method
 
-Use GPT-6.1 Sol/high for Core changes and complex tests; GPT-6 Luna/medium for
-narrow support work. Explicitly select both model and reasoning effort. At most
+Use GPT-6.2 Astra at ultra reasoning for architecture, difficult rule decisions
+and implementation review. Use GPT-6.2 Sol at high reasoning for Core changes
+and complex tests, and at medium reasoning for narrow support work.
+Explicitly select both model and reasoning effort. At most
 two workers may run concurrently, with disjoint file ownership and no further
 delegation. Workers do not stage or commit. The lead owns review and Git.
 
