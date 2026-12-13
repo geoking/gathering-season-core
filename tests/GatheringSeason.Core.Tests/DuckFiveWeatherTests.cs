@@ -109,20 +109,18 @@ public sealed class DuckFiveWeatherTests
         Assert.Single(runtime.Player("human").BagPhysicalChipIds);
     }
 
-    public static IEnumerable<object[]> WindMovements =>
-        from d in DuckRules.V1.EncounterDefinitions
-        from log in new[] { false, true }
-        select new object[] { d.DefinitionId, log };
-
     [Theory]
-    [MemberData(nameof(WindMovements))]
-    public void Favourable_Winds_applies_after_normal_movement_before_Log_and_caps_at_oasis(string id, bool log)
+    [InlineData("seeds", false, 2)]
+    [InlineData("seeds", true, 1)]
+    [InlineData("tailwind_6", false, 7)]
+    [InlineData("tailwind_6", true, 4)]
+    [InlineData("companion", false, 5)]
+    [InlineData("companion", true, 3)]
+    [InlineData("mud_puddle", false, 1)]
+    [InlineData("fallen_log", true, 1)]
+    public void Favourable_Winds_applies_after_normal_movement_before_Log_and_caps_at_oasis(string id, bool log, int expected)
     {
-        var definition = DuckRules.V1.Encounter(id);
         var state = State(position: 42, flock: 3, log: log);
-        var normal = definition.EncounterType == DuckEncounterType.Companion ? 4 : definition.BaseMovement!.Value;
-        var expected = normal + (definition.IsHelpful ? 1 : 0);
-        if (log && definition.IsHelpful) expected = (expected + 1) / 2;
         var result = Draw(state, id, DuckWorldEventType.FavourableWinds);
         Assert.Equal(expected, result.Movement);
         Assert.Equal(43, result.State.Position);

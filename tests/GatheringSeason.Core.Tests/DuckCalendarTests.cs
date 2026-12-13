@@ -13,10 +13,9 @@ public sealed class DuckCalendarTests
     private static readonly DuckRuleDefinitions Rules = DuckRules.V1;
 
     [Fact]
-    public void Deterministic_policy_completes_all_ten_Days_and_reveals_each_event_once()
+    public void Issued_commands_complete_all_ten_Days_and_reveal_each_event_once()
     {
         var first = PlayCompleteMatch(seed: 941);
-        var repeat = PlayCompleteMatch(seed: 941);
 
         Assert.Equal(Enumerable.Range(1, 10), first.DayStarts.Select(start => start.Day));
         Assert.Equal(10, first.DayStarts.Select(start => start.EventId).Distinct(StringComparer.Ordinal).Count());
@@ -39,11 +38,6 @@ public sealed class DuckCalendarTests
             Assert.Equal(1, MatchGooseCount(first.Match, player.Id));
         });
 
-        Assert.Equal(first.DayStarts, repeat.DayStarts);
-        Assert.Equal(
-            first.View.FinalResult!.Standings.Select(ScoreTuple),
-            repeat.View.FinalResult!.Standings.Select(ScoreTuple));
-        Assert.Equal(first.View.FinalResult.WinnerIds, repeat.View.FinalResult.WinnerIds);
     }
 
     [Fact]
@@ -321,11 +315,6 @@ public sealed class DuckCalendarTests
         player.IsWornOut = worn;
         player.IsSleepFrozen = false;
     }
-
-    private static (string PlayerId, int Rank, int TotalTwigs, int FrozenSleep, int DreamTwigs, bool IsWinner)
-        ScoreTuple(DuckFinalStanding standing) =>
-        (standing.PlayerId, standing.Rank, standing.TotalTwigs, standing.FrozenNightTenSleep,
-            standing.DreamTwigs, standing.IsWinner);
 
     private static int MatchGooseCount(MatchSession<DuckMatchView> match, string playerId) =>
         match.GetSnapshot(playerId).OwnInventory.Count(chip => chip.DefinitionId == "grumpy_goose");

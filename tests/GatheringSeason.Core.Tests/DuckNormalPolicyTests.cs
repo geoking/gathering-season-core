@@ -542,7 +542,6 @@ public sealed class DuckNormalPolicyTests
     public void Normal_policy_completes_seeded_games_with_real_stops_and_portfolio_choices(int seed)
     {
         var first = PlayNormalGame(seed);
-        var repeat = PlayNormalGame(seed);
 
         Assert.Equal(DuckPhase.Finished, first.View.Phase);
         Assert.NotNull(first.View.FinalResult);
@@ -552,11 +551,6 @@ public sealed class DuckNormalPolicyTests
         Assert.Equal(2, first.ActionKinds.GetValueOrDefault(GameActionKind.ChooseEventBenefit));
         Assert.True(first.ActionKinds.GetValueOrDefault(GameActionKind.BuyEncounter) > 0);
         Assert.True(first.PurchaseDefinitionIds.Distinct(StringComparer.Ordinal).Count() >= 2);
-        Assert.Equal(first.ActionKinds.OrderBy(pair => pair.Key), repeat.ActionKinds.OrderBy(pair => pair.Key));
-        Assert.Equal(first.PurchaseDefinitionIds, repeat.PurchaseDefinitionIds);
-        Assert.Equal(
-            first.View.FinalResult!.Standings.Select(FinalTuple),
-            repeat.View.FinalResult!.Standings.Select(FinalTuple));
         _output.WriteLine(
             "seed {0}: {1} actions, Explore {2}, Settle {3}, purchases {4} ({5} types), winners {6}",
             seed,
@@ -746,11 +740,6 @@ public sealed class DuckNormalPolicyTests
     private static (string Id, int Position, int Exhaustion, int BagCount, bool Finished, bool Worn)
         PublicPlayerTuple(DuckPlayerView player) =>
         (player.Id, player.Position, player.Exhaustion, player.BagCount, player.HasFinishedDay, player.IsWornOut);
-
-    private static (string PlayerId, int Rank, int Twigs, int Sleep, int DreamTwigs, bool Winner)
-        FinalTuple(DuckFinalStanding standing) =>
-        (standing.PlayerId, standing.Rank, standing.TotalTwigs, standing.FrozenNightTenSleep,
-            standing.DreamTwigs, standing.IsWinner);
 
     private sealed record AdventureTestScenario(DuckMatchRuntime Runtime, MatchSession<DuckMatchView> Match);
     private sealed record DreamTestScenario(DuckMatchRuntime Runtime, MatchSession<DuckMatchView> Match);

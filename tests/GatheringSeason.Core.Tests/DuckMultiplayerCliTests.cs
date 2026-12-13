@@ -23,11 +23,10 @@ public sealed partial class DuckCliTests
         Assert.DoesNotContain("Gathering Season · 10 Days", result.Output);
     }
 
-    [Theory]
-    [InlineData(3)]
-    [InlineData(4)]
-    public void Seeded_multiplayer_demo_finishes_reproducibly_and_continue_uses_saved_seats(int count)
+    [Fact]
+    public void Seeded_four_player_demo_replays_and_Continue_preserves_the_finished_save()
     {
+        const int count = 4;
         using var firstFiles = new SaveFiles();
         using var replayFiles = new SaveFiles();
         var first = Run("", "--seed", "42", "--players", count.ToString(), "--demo-game", "--save", firstFiles.Path);
@@ -36,14 +35,22 @@ public sealed partial class DuckCliTests
         Assert.Equal(0, replay.ExitCode);
         Assert.Equal(first.Output.Replace(firstFiles.Path, "<save>"), replay.Output.Replace(replayFiles.Path, "<save>"));
         Assert.Equal(File.ReadAllBytes(firstFiles.Path), File.ReadAllBytes(replayFiles.Path));
-        Assert.Equal(DuckPhase.Finished, firstFiles.Read().Phase);
-        Assert.Equal(new[] { "human", "ai", "ai-2", "ai-3" }.Take(count), firstFiles.Read().Players.Select(player => player.Id));
+        Assert.Contains("Complete ten-Day match finished.", first.Output);
+        Assert.Contains("Final standings", first.Output);
+        Assert.Contains("Day 10/10 · Finished · Nest level 3", first.Output);
+        Assert.DoesNotContain("Day 11/10", first.Output);
+        var saved = firstFiles.Read();
+        Assert.Equal(DuckPhase.Finished, saved.Phase);
+        Assert.NotEmpty(saved.FinalResult!.WinnerIds);
+        Assert.Equal(new[] { "human", "ai", "ai-2", "ai-3" }, saved.Players.Select(player => player.Id));
+        var finalBytes = File.ReadAllBytes(firstFiles.Path);
 
         var continued = Run("", "--continue", "--inspect", "--players", "2", "--save", firstFiles.Path);
         Assert.Equal(0, continued.ExitCode);
         Assert.Contains($"continuing saved game · {count} players · Wish Set set-1", continued.Output);
+        Assert.Contains("Final standings", continued.Output);
         Assert.DoesNotContain("Opening recipe", continued.Output);
-        Assert.Equal(count, firstFiles.Read().Players.Count);
+        Assert.Equal(finalBytes, File.ReadAllBytes(firstFiles.Path));
     }
 
     [Fact]
@@ -172,7 +179,7 @@ public sealed partial class DuckCliTests
     public void Normal_demo_uses_each_latest_observation_on_days_one_through_nine()
     {
         using var files = new SaveFiles();
-        var actual = Run("", "--seed", "42", "--players", "3", "--demo-game", "--save", files.Path);
+        var actual = Run("", "--seed=42", "--players=3", "--demo-game", "--save", files.Path);
         Assert.Equal(0, actual.ExitCode);
 
         var expected = MatchSession.CreateDuck(42, new DuckMatchSettings(3));
@@ -203,5 +210,11 @@ public sealed partial class DuckCliTests
         Assert.Equal(DuckPhase.Finished, expected.GetSnapshot("human").Phase);
         Assert.Equal(JsonSerializer.Serialize(DuckSaves.Capture(expected), SaveJson),
             JsonSerializer.Serialize(files.Read(), SaveJson));
+
+        var continued = Run("", "--continue", "--inspect", "--players", "2", "--save", files.Path);
+        Assert.Equal(0, continued.ExitCode);
+        Assert.Contains("continuing saved game · 3 players · Wish Set set-1", continued.Output);
+        Assert.DoesNotContain("Opening recipe", continued.Output);
+        Assert.Equal(3, files.Read().Players.Count);
     }
 }

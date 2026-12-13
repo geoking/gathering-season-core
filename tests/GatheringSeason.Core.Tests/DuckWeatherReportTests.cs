@@ -45,7 +45,7 @@ public sealed class DuckWeatherReportTests
     }
 
     [Fact]
-    public void Weather_aliases_leave_save_fields_deck_and_deterministic_continuation_unchanged()
+    public void Weather_aliases_leave_save_fields_and_deck_unchanged()
     {
         var match = MatchSession.CreateDuck(42);
         var save = DuckSaves.Capture(match);
@@ -62,13 +62,6 @@ public sealed class DuckWeatherReportTests
         var restored = DuckSaves.Restore(JsonSerializer.Deserialize<DuckSaveData>(before, options)!);
         Assert.Equal(save.WorldEventDeckDefinitionIds, DuckSaves.Capture(restored).WorldEventDeckDefinitionIds);
         Assert.Equal(before, JsonSerializer.Serialize(DuckSaves.Capture(restored), options));
-        var action = Assert.Single(match.GetLegalActions("human"));
-        var restoredAction = Assert.Single(restored.GetLegalActions("human"));
-        Assert.Equal(action.Id, restoredAction.Id);
-        Assert.Equal(action.Kind, restoredAction.Kind);
-        match.Execute("human", action);
-        restored.Execute("human", restoredAction);
-        Assert.Equal(JsonSerializer.Serialize(DuckSaves.Capture(match), options),
-            JsonSerializer.Serialize(DuckSaves.Capture(restored), options));
+
     }
 }

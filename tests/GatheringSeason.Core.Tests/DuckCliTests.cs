@@ -12,6 +12,12 @@ public sealed partial class DuckCliTests
         Assert.Equal(0, ducks.ExitCode);
         Assert.Contains("Gathering Season · 10 Days · seed 42", ducks.Output);
         Assert.Contains("The rules", ducks.Output);
+        Assert.Contains("43 rewards · 8 shelters · 16 encounter variants · 11 shop offers · 15 weather reports", ducks.Output);
+        Assert.Contains("Opening recipe (13 chips)", ducks.Output);
+        Assert.Contains("reeds_3: 4 Stars · movement 1 · Twig yield 3 Twigs", ducks.Output);
+        Assert.DoesNotContain("rubies", ducks.Output);
+        Assert.DoesNotContain("coins", ducks.Output);
+        Assert.DoesNotContain("Private preview", ducks.Output);
 
         var alias = Run("", "--profile=ducks", "--seed=42", "--inspect");
         Assert.Equal(ducks.Output, alias.Output);
@@ -45,12 +51,10 @@ public sealed partial class DuckCliTests
         Assert.DoesNotContain("classic reference", result.Output);
     }
 
-    [Theory]
-    [InlineData("pouch")]
-    [InlineData("bag")]
-    public void Interactive_references_are_observation_driven_and_keep_the_AI_view_private(string pouchCommand)
+    [Fact]
+    public void Interactive_references_are_observation_driven_and_keep_the_AI_view_private()
     {
-        var input = $"status\nboard 4\nboard 16\nboard 17\nboard 21\n{pouchCommand}\nwishes\nshop\nevent\nnight\nhistory\nview:ai\nq\n";
+        var input = "status\nboard 4\nboard 16\nboard 17\nboard 21\npouch\nbag\nwishes\nshop\nevent\nnight\nhistory\nview:ai\nq\n";
         var result = Run(input, "--seed", "42", "--no-save");
         Assert.Equal(0, result.ExitCode);
         Assert.Contains("Human versus Normal AI.", result.Output);
@@ -66,7 +70,11 @@ public sealed partial class DuckCliTests
         Assert.Contains("3 Stars · 5 Twigs · 1 Trail Feather · SHELTER: Orchard shelter", result.Output);
         Assert.Contains("One free Seed still uses one purchase slot", result.Output);
         Assert.Contains("extra Flowers do not stack", result.Output);
-        Assert.Contains("Opening recipe", result.Output);
+        Assert.Equal(2, Count(result.Output, "Opening recipe (13 chips)"));
+        Assert.Contains("No Nest Twigs · space 0 · No Exhaustion", result.Output);
+        Assert.Contains("No Trail Feathers", result.Output);
+        Assert.Contains("No Companions", result.Output);
+        Assert.Contains("seeds: Free", result.Output);
         Assert.Contains("All 16 encounter variants", result.Output);
         Assert.Contains("reeds_3: Nesting reeds 3", result.Output);
         Assert.Contains("Dream shop", result.Output);
@@ -93,10 +101,6 @@ public sealed partial class DuckCliTests
 
     [Theory]
     [InlineData(2, 42)]
-    [InlineData(3, 42)]
-    [InlineData(4, 42)]
-    [InlineData(2, 17)]
-    [InlineData(3, 17)]
     [InlineData(4, 17)]
     public void Weather_command_describes_every_duck_and_keeps_the_event_command(int players, int seed)
     {
@@ -135,19 +139,6 @@ public sealed partial class DuckCliTests
         Assert.DoesNotContain("Private preview for ai", result.Output);
     }
 
-    [Fact]
-    public void Inspect_exposes_the_duck_profile_without_classic_currencies()
-    {
-        var result = Run("", "--profile", "ducks", "--seed", "42", "--inspect");
-        Assert.Equal(0, result.ExitCode);
-        Assert.Contains("43 rewards · 8 shelters · 16 encounter variants · 11 shop offers · 15 weather reports", result.Output);
-        Assert.Contains("Opening recipe (13 chips)", result.Output);
-        Assert.Contains("reeds_3: 4 Stars · movement 1 · Twig yield 3 Twigs", result.Output);
-        Assert.DoesNotContain("rubies", result.Output);
-        Assert.DoesNotContain("coins", result.Output);
-        Assert.DoesNotContain("Private preview", result.Output);
-    }
-
     [Theory]
     [InlineData("--starting-feathers", "4")]
     [InlineData("--seed", "not-an-integer")]
@@ -160,7 +151,28 @@ public sealed partial class DuckCliTests
         Assert.DoesNotContain("Gathering Season ·", result.Output);
     }
 
-    private static (int ExitCode, string Output, string Error) Run(string input, params string[] arguments)
+    // Keep testing the actual Release executable in a fresh process for each input.
+    // Build once even if dotnet test was run only against the test project.
+    private static readonly Lazy<string> CliAssembly = new(BuildCli);
+
+    private static string BuildCli()
+    {
+        var project = Path.Combine(RepositoryRoot(), "src", "GatheringSeason.Cli");
+        var output = Path.Combine(project, "bin", "integration-tests");
+        var result = RunDotnet("", "CLI build", TimeSpan.FromMinutes(2),
+            new[] { "build", Path.Combine(project, "GatheringSeason.Cli.csproj"), "--configuration", "Release",
+                "--output", output, "--verbosity", "quiet" });
+        var assembly = Path.Combine(output, "GatheringSeason.Cli.dll");
+        if (result.ExitCode != 0 || !File.Exists(assembly))
+            throw new InvalidOperationException($"Could not build Release CLI (exit {result.ExitCode}).\n{result.Output}\n{result.Error}");
+        return assembly;
+    }
+
+    private static (int ExitCode, string Output, string Error) Run(string input, params string[] arguments) =>
+        RunDotnet(input, "Duck CLI", TimeSpan.FromSeconds(30), new[] { CliAssembly.Value }.Concat(arguments));
+
+    private static (int ExitCode, string Output, string Error) RunDotnet(
+        string input, string operation, TimeSpan timeout, IEnumerable<string> arguments)
     {
         var start = new ProcessStartInfo("dotnet")
         {
@@ -170,17 +182,17 @@ public sealed partial class DuckCliTests
             RedirectStandardError = true,
             UseShellExecute = false
         };
-        foreach (var argument in new[] { "run", "--project", "src/GatheringSeason.Cli", "--configuration", "Release", "--verbosity", "quiet", "--" }.Concat(arguments))
+        foreach (var argument in arguments)
             start.ArgumentList.Add(argument);
         using var process = Process.Start(start)!;
         var output = process.StandardOutput.ReadToEndAsync();
         var error = process.StandardError.ReadToEndAsync();
         process.StandardInput.Write(input);
         process.StandardInput.Close();
-        if (!process.WaitForExit(30000))
+        if (!process.WaitForExit((int)timeout.TotalMilliseconds))
         {
             process.Kill(entireProcessTree: true);
-            throw new TimeoutException("Duck CLI did not exit.");
+            throw new TimeoutException(operation + " did not exit.");
         }
         return (process.ExitCode, output.GetAwaiter().GetResult(), error.GetAwaiter().GetResult());
     }

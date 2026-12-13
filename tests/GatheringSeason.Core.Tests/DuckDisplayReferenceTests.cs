@@ -8,7 +8,6 @@ public sealed class DuckDisplayReferenceTests
 {
     public static TheoryData<string, string[]> CurrentEncounterPowers => new()
     {
-        { "seeds", ["A nice snack, as simple as that."] },
         { "tailwind_2", ["2 spaces total", "+1 extra"] },
         { "tailwind_4", ["4 spaces total", "+3 extra"] },
         { "tailwind_6", ["6 spaces total", "+5 extra"] },
@@ -137,15 +136,8 @@ public sealed class DuckDisplayReferenceTests
         Assert.Contains("Trail Feathers: Head starts that stay for later Days, one space each", currentGlossary);
         Assert.Contains("wearing out does not prevent a shelter Trail Feather", currentGlossary);
         Assert.Contains("Most Rested marker: A one-Day head start for every eligible duck tied for Most Rested", currentGlossary);
-    }
-
-    [Fact]
-    public void Glossary_includes_Low_Cloud_exception_for_the_current_rules()
-    {
-        var current = DuckDisplayReference.Glossary(DuckRules.V1);
-        Assert.Contains("Low Cloud recognizes Most Rested winners and ties", current);
-        Assert.Contains("no next-Day head start or Final Night Most Rested Dream Twig", current);
-
+        Assert.Contains("Low Cloud recognizes Most Rested winners and ties", currentGlossary);
+        Assert.Contains("no next-Day head start or Final Night Most Rested Dream Twig", currentGlossary);
     }
 
     [Fact]
