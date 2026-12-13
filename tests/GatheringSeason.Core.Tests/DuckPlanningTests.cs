@@ -11,11 +11,14 @@ public sealed class DuckPlanningTests
 {
     public static IEnumerable<object[]> EncounterDefinitionIds =>
         DuckRules.V1.EncounterDefinitions
+            // All base quantities are checked by DuckAdventureTests. Here the
+            // largest variants suffice to check carry-through of each transition type.
+            .Where(definition => definition.DefinitionId is not ("tailwind_2" or "tailwind_4" or "reeds_1" or "reeds_2"))
             .Select(definition => new object[] { definition.DefinitionId });
 
     [Theory]
     [MemberData(nameof(EncounterDefinitionIds))]
-    public void Runtime_applies_every_shared_encounter_transition_without_changing_draw_ownership(string definitionId)
+    public void Runtime_applies_shared_encounter_transitions_without_changing_draw_ownership(string definitionId)
     {
         var runtime = DuckMatchRuntime.Create(seed: 733);
         runtime.State.WorldEventDeckDefinitionIds[runtime.State.CurrentEventIndex] = "a_pocket_of_driftwood";

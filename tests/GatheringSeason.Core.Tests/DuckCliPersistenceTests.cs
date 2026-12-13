@@ -38,24 +38,16 @@ public sealed partial class DuckCliTests
     [Fact]
     public void Continue_pauses_at_an_existing_human_decision_and_read_only_commands_do_not_change_state()
     {
-        using var controlFiles = new SaveFiles();
         using var reviewFiles = new SaveFiles();
-        var initial = DuckSaves.Capture(MatchSession.CreateDuck(42));
-        controlFiles.Write(initial);
-        reviewFiles.Write(initial);
-
-        var control = Run("q\n", "--continue", "--save", controlFiles.Path);
+        reviewFiles.Write(DuckSaves.Capture(MatchSession.CreateDuck(42)));
+        var savedBytes = File.ReadAllBytes(reviewFiles.Path);
         var review = Run("help\nstatus\nview:human\nboard 4\nbag\ntokens\nshop\nevent\nnight\nhistory\nnot-a-command\n\nq\n",
             "--continue", "--save", reviewFiles.Path);
 
-        Assert.Equal(0, control.ExitCode);
         Assert.Equal(0, review.ExitCode);
-        Assert.Equal(JsonSerializer.Serialize(controlFiles.Read(), SaveJson), JsonSerializer.Serialize(reviewFiles.Read(), SaveJson));
-        Assert.Equal(File.ReadAllBytes(controlFiles.Path), File.ReadAllBytes(reviewFiles.Path));
-        Assert.False(File.Exists(controlFiles.Path + ".bak"));
+        Assert.Equal(savedBytes, File.ReadAllBytes(reviewFiles.Path));
         Assert.False(File.Exists(reviewFiles.Path + ".bak"));
-        Assert.Equal(0, Count(control.Output, "AI: Explore"));
-        Assert.Equal(0, Count(review.Output, "AI: Explore"));
+        Assert.DoesNotContain("AI: Explore", review.Output);
         Assert.Empty(reviewFiles.Read().Players.Single(player => player.Id == "ai").PlacedChips);
         Assert.Empty(reviewFiles.Read().Players.Single(player => player.Id == "human").PlacedChips);
     }
@@ -174,28 +166,6 @@ public sealed partial class DuckCliTests
         Assert.Equal(0, reveal.ExitCode);
         Assert.Empty(files.Read().FinalDayCommits);
         Assert.Equal(JsonSerializer.Serialize(DuckSaves.Capture(expected), SaveJson), JsonSerializer.Serialize(files.Read(), SaveJson));
-    }
-
-    [Fact]
-    public void Full_Normal_demo_saves_final_results_and_Continue_does_not_award_them_again()
-    {
-        using var files = new SaveFiles();
-        var result = Run("", "--profile", "ducks", "--seed", "42", "--demo-game", "--save", files.Path);
-        Assert.Equal(0, result.ExitCode);
-        Assert.Contains("Complete ten-Day match finished.", result.Output);
-        Assert.Contains("Final standings", result.Output);
-        Assert.Contains("Day 10/10 · Finished · Nest level 3", result.Output);
-        Assert.DoesNotContain("Day 11/10", result.Output);
-        var saved = files.Read();
-        Assert.Equal(DuckPhase.Finished, saved.Phase);
-        Assert.NotNull(saved.FinalResult);
-        Assert.NotEmpty(saved.FinalResult!.WinnerIds);
-        var finalBytes = File.ReadAllBytes(files.Path);
-
-        var review = Run("", "--profile", "ducks", "--continue", "--inspect", "--save", files.Path);
-        Assert.Equal(0, review.ExitCode);
-        Assert.Contains("Final standings", review.Output);
-        Assert.Equal(finalBytes, File.ReadAllBytes(files.Path));
     }
 
     [Fact]

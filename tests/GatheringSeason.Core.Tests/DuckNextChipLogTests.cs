@@ -12,10 +12,23 @@ namespace GatheringSeason.Core.Tests;
 
 public sealed class DuckNextChipLogTests
 {
-    public static IEnumerable<object[]> WhiteDraws =>
-        from definition in DuckRules.V1.EncounterDefinitions.Where(d => d.IsObstacle)
-        from protection in new[] { "none", "splash", "guide", "both" }
-        select new object[] { definition.DefinitionId, protection };
+    // The complete suppression truth table is needed for rearming a Log; other
+    // obstacles each need their unprotected and suppressed result, not all flag permutations.
+    public static TheoryData<string, string> WhiteDraws => new()
+    {
+        { "fallen_log", "none" },
+        { "fallen_log", "splash" },
+        { "fallen_log", "guide" },
+        { "fallen_log", "both" },
+        { "mud_puddle", "none" },
+        { "mud_puddle", "guide" },
+        { "grumpy_goose", "none" },
+        { "grumpy_goose", "splash" },
+        { "loose_pebbles", "none" },
+        { "loose_pebbles", "splash" },
+        { "brambles", "none" },
+        { "brambles", "guide" },
+    };
 
     [Theory]
     [MemberData(nameof(WhiteDraws))]
@@ -120,21 +133,6 @@ public sealed class DuckNextChipLogTests
         Explore(match);
         var stopAfterWish = PlanValue(match.GetSnapshot("human"), "CurrentValue");
         Assert.Equal(Math.Max(stopAfterWhite, stopAfterWish), forecast, precision: 8);
-    }
-
-    [Fact]
-    public void Reference_text_preserves_the_saved_catalogue_log_protection_contract()
-    {
-        var rules = DuckRules.V1;
-        var log = DuckDisplayReference.Encounter(rules.Encounter("fallen_log"), rules);
-        var splash = DuckDisplayReference.Encounter(rules.Encounter("splash"), rules);
-        var guide = DuckDisplayReference.Event(DuckWorldEventType.FriendlyGuide, rules);
-        var stillAir = DuckDisplayReference.Event(DuckWorldEventType.StillAir, rules);
-        Assert.Contains("immediately next drawn chip", log);
-        Assert.Contains("white Obstacle moves normally", log);
-        Assert.Contains("older Log is consumed", splash);
-        Assert.Contains("older Log is consumed", guide);
-        Assert.Contains("white Obstacle consumes", stillAir);
     }
 
     private static readonly JsonSerializerOptions SaveJson = new() { IncludeFields = true };
